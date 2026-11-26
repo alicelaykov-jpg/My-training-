@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+
+<html lang="he" dir="rtl">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<title>My Training</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{background:#101318;color:#fff;font-family:Arial;margin:0;padding:18px;max-width:650px;margin:auto}
+
+section{background:#20252d;padding:18px;border-radius:18px;margin:14px 0}
+
+h1{color:#b9f36b;font-size:32px}
+
+h2{font-size:20px}
+
+label{display:block;margin:14px 0 6px}
+
+button,select,input,textarea{font:inherit;border:0;border-radius:10px;padding:12px}
+
+select,input,textarea{background:#343b45;color:white;width:100%}
+
+button{background:#b9f36b;color:#101318;font-weight:bold;width:100%;margin-top:12px}
+
+input[type=range]{padding:0;accent-color:#b9f36b}
+
+.exercise{border-bottom:1px solid #48505a;padding:12px 0}
+
+small{color:#bfc6cf}
+
+.entry{padding:12px 0;border-bottom:1px solid #48505a;white-space:pre-wrap}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>MY TRAINING</h1>
+
+<small>Strength · Progress · Recovery</small>
+
+<section>
+
+<h2>איך אני מרגישה היום?</h2>
+
+<label>מקום האימון</label>
+
+<select id="place">
+
+<option value="home">בית</option>
+
+<option value="gym">חדר כושר</option>
+
+</select>
+
+<label>משך אימון</label>
+
+<select id="duration">
+
+<option value="20">20 דקות</option>
+
+<option value="30" selected>30 דקות</option>
+
+<option value="45">45 דקות</option>
+
+<option value="60">60 דקות</option>
+
+</select>
+
+<label>אנרגיה: <span id="energyVal">7</span>/10</label>
+
+<input id="energy" type="range" min="1" max="10" value="7" oninput="energyVal.textContent=this.value">
+
+<label>כאב ראש: <span id="painVal">0</span>/10</label>
+
+<input id="pain" type="range" min="0" max="10" value="0" oninput="painVal.textContent=this.value">
+
+<label>כאב ברך: <span id="kneeVal">0</span>/10</label>
+
+<input id="knee" type="range" min="0" max="10" value="0" oninput="kneeVal.textContent=this.value">
+
+<button onclick="generate()">יצירת אימון</button>
+
+</section>
+
+<section id="workout" hidden>
+
+<h2>האימון שלי</h2>
+
+<p id="focus"></p>
+
+<small>5 דקות חימום קל לפני תחילת האימון. התאימי עומס לתסמינים.</small>
+
+<div id="exercises"></div>
+
+<label>עצימות כללית RPE: <span id="rpeVal">6</span>/10</label>
+
+<input id="rpe" type="range" min="1" max="10" value="6" oninput="rpeVal.textContent=this.value">
+
+<label>כאב ראש לאחר האימון: <span id="afterVal">0</span>/10</label>
+
+<input id="after" type="range" min="0" max="10" value="0" oninput="afterVal.textContent=this.value">
+
+<label>משך בפועל בדקות</label>
+
+<input id="actual" type="number" min="1">
+
+<label>דופק ממוצע (אופציונלי)</label>
+
+<input id="hr" type="number">
+
+<label>הערות</label>
+
+<textarea id="notes" placeholder="תחושה, כאבים, תגובה לאימון"></textarea>
+
+<button onclick="save()">שמירת אימון</button>
+
+</section>
+
+<section>
+
+<h2>מעקב והתקדמות</h2>
+
+<div id="stats"></div>
+
+<div id="history"></div>
+
+<button onclick="exportData()">ייצוא נתונים לגיבוי</button>
+
+</section>
+
+<script>
+
+const $=id=>document.getElementById(id);
+
+let records=[];
+
+try{records=JSON.parse(localStorage.getItem('training')||'[]')}catch(e){}
+
+let current=null;
+
+const groups={
+
+lower:{
+
+home:['Goblet squat','Single-leg deadlift','Reverse lunge','Glute bridge','Calf raise'],
+
+gym:['Back squat','Single-leg leg press','Romanian deadlift','Hip thrust','Calf raise']
+
+},
+
+upper:{
+
+home:['Pull-up','DB shoulder press','Single-arm row','Push-up','DB floor press'],
+
+gym:['Bench press','Assisted pull-up','DB shoulder press','Seated row','Lat pulldown']
+
+},
+
+full:{
+
+home:['DB deadlift','DB snatch','Devil press (one DB)','Goblet squat','Jump rope','Burpees'],
+
+gym:['Deadlift','DB snatch','Bench press','Seated row','Jump rope','Burpees']
+
+},
+
+light:{
+
+home:['Easy walking','Glute bridge','Bird dog','Wall push-up','Gentle mobility'],
+
+gym:['Easy cycling','Glute bridge','Seated row','Light leg press','Gentle mobility']
+
+}};
+
+function generate(){
+
+let pain=Number($('pain').value);
+
+let knee=Number($('knee').value);
+
+let energy=Number($('energy').value);
+
+let place=$('place').value;
+
+let duration=Number($('duration').value);
+
+let light=pain>=4||knee>=4||energy<=4;
+
+let modes=['lower','upper','full'];
+
+let last=records[0]?.mode;
+
+let mode=light?'light':modes.filter(x=>x!==last)[Math.floor(Math.random()*(last&&last!=='light'?2:3))];
+
+mode=mode||'upper';
+
+let list=[...groups[mode][place]];
+
+for(let i=list.length-1;i>0;i--){
+
+let j=Math.floor(Math.random()*(i+1));
+
+[list[i],list[j]]=[list[j],list[i]];
+
+}
+
+list=list.slice(0,duration<=20?3:duration<=45?4:5);
+
+current={mode,place,pain,knee,energy,list};
+
+$('focus').textContent={
+
+lower:'דגש: פלג גוף תחתון',
+
+upper:'דגש: פלג גוף עליון',
+
+full:'דגש: גוף מלא',
+
+light:'אימון קל — בהתאם לתחושה'
+
+}[mode];
+
+$('actual').value=duration;
+
+$('after').value=pain;
+
+$('afterVal').textContent=pain;
+
+$('exercises').innerHTML=list.map((name,i)=>{
+
+let prev=records.flatMap(r=>r.exercises||[]).find(e=>e.name===name);
+
+return `<div class="exercise">
+
+<b>${name}</b>
+
+<p><small>${prev?'אימון קודם: '+prev.kg+' ק״ג, '+prev.reps+' חזרות':'המלצה התחלתית: 2–3 סטים בעצימות נוחה'}</small></p>
+
+<label>משקל בק״ג</label>
+
+<input id="kg${i}" type="number" min="0" ${place==='home'?'max="22"':''} step="0.5" value="${prev?.kg||0}">
+
+<label>סטים שבוצעו</label>
+
+<input id="sets${i}" type="number" min="0" value="0">
+
+<label>חזרות לסט או שניות</label>
+
+<input id="reps${i}" type="number" min="0" value="0">
+
+</div>`}).join('');
+
+$('workout').hidden=false;
+
+$('workout').scrollIntoView({behavior:'smooth'});
+
+}
+
+function save(){
+
+if(!current)return;
+
+let exercises=current.list.map((name,i)=>({
+
+name,kg:Number($('kg'+i).value),
+
+sets:Number($('sets'+i).value),
+
+reps:Number($('reps'+i).value)
+
+}));
+
+if(exercises.every(e=>e.sets===0)){
+
+alert('יש להזין לפחות סט אחד שבוצע');return;
+
+}
+
+let entry={...current,date:new Date().toISOString(),
+
+exercises,rpe:Number($('rpe').value),
+
+after:Number($('after').value),
+
+duration:Number($('actual').value),
+
+hr:$('hr').value,notes:$('notes').value};
+
+let next=[entry,...records];
+
+try{localStorage.setItem('training',JSON.stringify(next))}
+
+catch(e){alert('השמירה נכשלה. בדקי את הגדרות הדפדפן');return}
+
+records=next;
+
+current=null;
+
+$('workout').hidden=true;
+
+$('notes').value='';
+
+$('hr').value='';
+
+render();
+
+alert('האימון נשמר');
+
+}
+
+function render(){
+
+let worse=records.filter(r=>r.after>r.pain).length;
+
+$('stats').textContent='אימונים: '+records.length+' | כאב ראש שהתגבר לאחר אימון: '+worse+'/'+records.length;
+
+$('history').replaceChildren();
+
+records.forEach(r=>{
+
+let el=document.createElement('div');
+
+el.className='entry';
+
+el.textContent=new Date(r.date).toLocaleString('he-IL')+
+
+'\n'+r.duration+' דקות | RPE '+r.rpe+
+
+'\nכאב ראש: '+r.pain+' → '+r.after+
+
+'\n'+r.exercises.map(e=>e.name+': '+e.kg+' kg | '+e.sets+' × '+e.reps).join('\n')+
+
+'\n'+(r.notes||'');
+
+$('history').appendChild(el);
+
+});
+
+}
+
+function exportData(){
+
+let blob=new Blob([JSON.stringify(records,null,2)],{type:'application/json'});
+
+let url=URL.createObjectURL(blob);
+
+let a=document.createElement('a');
+
+a.href=url;a.download='my-training-backup.json';a.click();
+
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+
+}
+
+render();
+
+</script>
+
+</body>
+
+</html>
